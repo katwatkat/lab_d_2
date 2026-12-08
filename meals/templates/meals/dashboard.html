@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Diary — Nutrition Tracker</title>
+    <style>
+        * { box-sizing: border-box; }
+        body {
+            background: #f6f5f2; color: #1c1917;
+            font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+            max-width: 520px; margin: 36px auto; padding: 0 16px 60px;
+        }
+        .row { display: flex; justify-content: space-between; align-items: center; }
+        .card { background: #fff; border: 1px solid #e5e2dc; border-radius: 12px; padding: 14px 16px; margin-bottom: 12px; }
+        .muted { color: #78716c; font-size: 13px; }
+        .link-btn { background: none; border: none; color: #3f6212; font-weight: 600; font-size: 13px; cursor: pointer; padding: 0; }
+
+        /* Macro Bar */
+        .summary { display: grid; grid-template-columns: repeat(4, 1fr); text-align: center; }
+        .summary span { display: block; font-size: 11px; color: #78716c; text-transform: uppercase; }
+        .summary strong { font-size: 16px; }
+
+        /* Meals & Entries */
+        .plus-btn {
+            width: 28px; height: 28px; border-radius: 8px; border: 1px solid #e5e2dc;
+            background: #ecfccb; color: #3f6212; font-size: 18px; cursor: pointer;
+        }
+        .entry { padding-top: 10px; margin-top: 10px; border-top: 1px solid #e5e2dc; font-size: 14px; }
+        .entry small { display: block; color: #78716c; font-size: 12px; margin-top: 2px; }
+        .actions { display: flex; align-items: center; gap: 10px; }
+        .actions a, .actions button { color: #78716c; text-decoration: none; background: none; border: none; font-size: 12px; cursor: pointer; padding: 0; }
+        .actions button:hover { color: #dc2626; }
+
+        /* Forms & Modal */
+        .hidden { display: none !important; }
+        .backdrop {
+            position: fixed; inset: 0; background: rgba(28, 25, 23, 0.45);
+            display: flex; align-items: center; justify-content: center; padding: 16px;
+        }
+        .modal { width: 100%; max-width: 400px; max-height: 85vh; overflow-y: auto; }
+        .tabs { display: flex; gap: 6px; margin: 12px 0; }
+        .tab {
+            flex: 1; padding: 7px; border-radius: 8px; border: 1px solid #e5e2dc;
+            background: #f6f5f2; color: #78716c; font-size: 13px; cursor: pointer;
+        }
+        .tab.active { background: #ecfccb; color: #3f6212; border-color: #3f6212; font-weight: 600; }
+
+        form p { margin: 0 0 10px; font-size: 13px; color: #78716c; }
+        input, select {
+            width: 100%; margin-top: 4px; padding: 8px 10px; border: 1px solid #e5e2dc;
+            border-radius: 8px; font-size: 14px; background: #f6f5f2;
+        }
+        .helptext { display: none; }
+        .preview { background: #f6f5f2; padding: 9px 12px; border-radius: 8px; font-size: 13px; color: #3f6212; font-weight: 600; margin: 10px 0; }
+        .btn-save { width: 100%; padding: 10px; border: none; border-radius: 8px; background: #3f6212; color: #fff; font-weight: 600; font-size: 14px; cursor: pointer; }
+    </style>
+</head>
+<body>
+
+    <div class="row" style="margin-bottom: 16px;">
+        <div>
+            <strong style="font-size: 20px;">Diary</strong>
+            <div class="muted">{{ today|date:"l, M j" }}</div>
+        </div>
+        <button type="button" class="muted" style="background:none; border:none; cursor:pointer;" onclick="goalBox.classList.toggle('hidden')">
+            {{ consumed_calories }} / <strong style="color:#1c1917;">{{ goal.daily_calories }} kcal</strong>
+        </button>
+    </div>
+
+    <form id="goalBox" method="POST" class="card hidden row" style="gap: 8px;">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="update_goal">
+        <input type="hidden" name="period" value="1">
+        <input type="number" name="daily_calories" value="{{ goal.daily_calories }}" style="margin:0;">
+        <button type="submit" class="btn-save" style="width:auto; padding:8px 14px;">Save</button>
+    </form>
+
+    <div class="card summary">
+        <div><span>Calories</span><strong>{{ consumed_calories }}</strong></div>
+        <div><span>Protein</span><strong>{{ consumed_protein }}g</strong></div>
+        <div><span>Carbs</span><strong>{{ consumed_carbs }}g</strong></div>
+        <div><span>Fat</span><strong>{{ consumed_fat }}g</strong></div>
+    </div>
+
+    {% for meal in meal_sections %}
+    <div class="card">
+        <div class="row">
+            <strong>{{ meal.label }}</strong>
+            <div class="actions">
+                {% if meal.calories > 0 %}<span class="muted"><strong>{{ meal.calories }}</strong> kcal · {{ meal.protein }}g P</span>{% endif %}
+                <button type="button" class="plus-btn" onclick="openModal('{{ meal.key }}', '{{ meal.label }}')">+</button>
+            </div>
+        </div>
+
+        {% for entry in meal.items %}
+        <div class="row entry">
+            <div>
+                <strong>{{ entry.food.name }}</strong>
+                <small>{{ entry.amount|floatformat:"-1" }}{{ entry.food.unit }} · {{ entry.protein }}g P · {{ entry.carbs }}g C · {{ entry.fats }}g F</small>
+            </div>
+            <div class="actions">
+                <strong>{{ entry.calories }}</strong>
+                <a href="{% url 'edit_entry' entry.id %}">Edit</a>
+                <form method="POST" action="{% url 'delete_entry' entry.id %}">
+                    {% csrf_token %}
+                    <button type="submit">✕</button>
+                </form>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+    {% endfor %}
+
+    <div id="modal" class="backdrop hidden" onclick="if(event.target === this) modal.classList.add('hidden')">
+        <div class="card modal">
+            <div class="row">
+                <strong id="modalTitle" style="font-size: 17px;">Add Food</strong>
+                <button type="button" class="link-btn" onclick="modal.classList.add('hidden')">Close</button>
+            </div>
+
+            <div class="tabs">
+                <button type="button" id="tabSaved" class="tab active" onclick="showTab(true)">Saved Food</button>
+                <button type="button" id="tabNew" class="tab" onclick="showTab(false)">New Food</button>
+            </div>
+
+            <form id="formSaved" method="POST">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="log_existing">
+                {{ entry_form.as_p }}
+                <div id="preview" class="preview">0 kcal · 0g P · 0g C · 0g F</div>
+                <button type="submit" class="btn-save">Add</button>
+            </form>
+
+            <form id="formNew" method="POST" class="hidden">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="create_food">
+                <p>Meal <select name="meal_type" id="newMeal">
+                    <option value="Breakfast">Breakfast</option>
+                    <option value="Lunch">Lunch</option>
+                    <option value="Dinner">Dinner</option>
+                    <option value="Snack">Snacks / Other</option>
+                </select></p>
+                <p>Amount eaten (g/ml) <input type="number" step="0.1" name="amount" value="100" required></p>
+                <p>Date <input type="date" name="date_logged" value="{{ today|date:'Y-m-d' }}" required></p>
+                <p class="muted">Values per 100g / 100ml:</p>
+                {{ food_form.as_p }}
+                <button type="submit" class="btn-save">Save & Add</button>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        const foods = { {% for f in foods %}"{{ f.id }}": [{{ f.calories }}, {{ f.protein }}, {{ f.carbs }}, {{ f.fats }}],{% endfor %} };
+
+        function updatePreview() {
+            const f = foods[formSaved.food.value];
+            const amt = parseFloat(formSaved.amount.value) || 0;
+            preview.textContent = f
+                ? `${Math.round(f[0]*amt/100)} kcal · ${(f[1]*amt/100).toFixed(1)}g P · ${(f[2]*amt/100).toFixed(1)}g C · ${(f[3]*amt/100).toFixed(1)}g F`
+                : 'Select a saved food';
+        }
+
+        function openModal(key, label) {
+            modalTitle.textContent = label;
+            formSaved.meal_type.value = newMeal.value = key;
+            showTab(Object.keys(foods).length > 0);
+            updatePreview();
+            modal.classList.remove('hidden');
+        }
+
+        function showTab(isSaved) {
+            formSaved.classList.toggle('hidden', !isSaved);
+            formNew.classList.toggle('hidden', isSaved);
+            tabSaved.classList.toggle('active', isSaved);
+            tabNew.classList.toggle('active', !isSaved);
+        }
+
+        formSaved.oninput = updatePreview;
+    </script>
+</body>
+</html>

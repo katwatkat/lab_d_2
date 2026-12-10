@@ -16,6 +16,8 @@
         .muted { color: #78716c; font-size: 13px; }
         .link-btn { background: none; border: none; color: #3f6212; font-weight: 600; font-size: 13px; cursor: pointer; padding: 0; }
 
+        .error { color: #dc2626; font-size: 13px; }
+
         /* Macro Bar */
         .summary { display: grid; grid-template-columns: repeat(4, 1fr); text-align: center; }
         .summary span { display: block; font-size: 11px; color: #78716c; text-transform: uppercase; }
@@ -68,10 +70,12 @@
         </button>
     </div>
 
-    <form id="goalBox" method="POST" class="card hidden row" style="gap: 8px;">
+    {% for message in messages %}
+    <div class="card error">{{ message }}</div>
+    {% endfor %}
+
+    <form id="goalBox" method="POST" action="{% url 'update_goal' %}" class="card hidden row" style="gap: 8px;">
         {% csrf_token %}
-        <input type="hidden" name="action" value="update_goal">
-        <input type="hidden" name="period" value="1">
         <input type="number" name="daily_calories" value="{{ goal.daily_calories }}" style="margin:0;">
         <button type="submit" class="btn-save" style="width:auto; padding:8px 14px;">Save</button>
     </form>
@@ -124,17 +128,15 @@
                 <button type="button" id="tabNew" class="tab" onclick="showTab(false)">New Food</button>
             </div>
 
-            <form id="formSaved" method="POST">
+            <form id="formSaved" method="POST" action="{% url 'add_entry' %}">
                 {% csrf_token %}
-                <input type="hidden" name="action" value="log_existing">
                 {{ entry_form.as_p }}
                 <div id="preview" class="preview">0 kcal · 0g P · 0g C · 0g F</div>
                 <button type="submit" class="btn-save">Add</button>
             </form>
 
-            <form id="formNew" method="POST" class="hidden">
+            <form id="formNew" method="POST" action="{% url 'add_food' %}" class="hidden">
                 {% csrf_token %}
-                <input type="hidden" name="action" value="create_food">
                 <p>Meal <select name="meal_type" id="newMeal">
                     <option value="Breakfast">Breakfast</option>
                     <option value="Lunch">Lunch</option>

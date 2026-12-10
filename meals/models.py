@@ -13,14 +13,6 @@ class Goal(models.Model):
     daily_calories = models.PositiveIntegerField(default=2000)
     daily_protein = models.FloatField(default=150.0)
 
-    @property
-    def period_calories(self):
-        return self.daily_calories * self.period
-
-    @property
-    def period_protein(self):
-        return round(self.daily_protein * self.period, 1)
-
 
 class Food(models.Model):
     UNIT_CHOICES = [
@@ -87,22 +79,6 @@ class FoodEntry(models.Model):
     @property
     def fats(self):
         return round(self.food.fats * self.factor, 1)
-
-    @property
-    def saturated_fat(self):
-        return round(self.food.saturated_fat * self.factor, 1)
-
-    @property
-    def fiber(self):
-        return round(self.food.fiber * self.factor, 1)
-
-    @property
-    def sugar(self):
-        return round(self.food.sugar * self.factor, 1)
-
-    @property
-    def sodium(self):
-        return round(self.food.sodium * self.factor, 1)
 
     def __str__(self):
         return f"{self.food.name} ({self.amount}{self.food.unit})"
